@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Submodule Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">⎇</span>
+      <span class="brand-name">Submodule Dashboard</span>
+    </div>
+
+    <div class="root-control">
+      <label for="rootPathInput" class="root-label">Root folder</label>
+      <input id="rootPathInput" type="text" placeholder="/path/to/project" autocomplete="off" spellcheck="false">
+      <button id="saveRootBtn" class="btn btn-primary">Set</button>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="refreshBtn" class="btn">Rescan</button>
+      <button id="rulesBtn" class="btn">Grouping rules</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main id="main" class="main">
+    <div id="emptyState" class="empty-state hidden">
+      <p>No root folder set yet.</p>
+      <p class="muted">Point this at a folder that contains one or more git repositories (with or without submodules), then click <strong>Set</strong>.</p>
+    </div>
+    <div id="groups" class="groups"></div>
+  </main>
+
+</div>
+
+<!-- Rules drawer -->
+<div id="rulesDrawer" class="drawer hidden">
+  <div class="drawer-backdrop" id="rulesBackdrop"></div>
+  <div class="drawer-panel">
+    <div class="drawer-header">
+      <h2>Grouping rules</h2>
+      <button id="closeRulesBtn" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+
+    <p class="muted small">
+      Rules are checked top to bottom &mdash; the first match sets a repo's group.
+      Anything that matches no rule falls back to its remote host (e.g. <code>github.com</code>), or
+      <code>No remote</code> if it has none.
+    </p>
+
+    <table class="rules-table">
+      <thead>
+        <tr>
+          <th>Match on</th>
+          <th>Pattern (regex)</th>
+          <th>Group name</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="rulesBody"></tbody>
+    </table>
+
+    <form id="addRuleForm" class="add-rule-form">
+      <select id="newRuleMatchOn">
+        <option value="remote">Remote URL</option>
+        <option value="path">Path</option>
+      </select>
+      <input id="newRulePattern" type="text" placeholder="e.g. gitlab\.internal\.corp" required>
+      <input id="newRuleGroup" type="text" placeholder="Group name" required>
+      <button type="submit" class="btn btn-primary">Add rule</button>
+    </form>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

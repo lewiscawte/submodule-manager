@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Runtime config (root path + grouping rules), machine-specific
+data/
+
+# npm is the package manager (see package-lock.json / Dockerfile)
+pnpm-lock.yaml
+
+# Logs
+npm-debug.log*
+*.log
+
+# Environment
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
