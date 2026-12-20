@@ -478,7 +478,6 @@
     row.appendChild(makeCheckbox([repo], `Select ${repo.relativePath}`));
     row.appendChild(identity);
     row.appendChild(branchCommit);
-    row.appendChild(document.createElement('div')); // spacer to match grid col
     row.appendChild(actions);
 
     if (repo.error) {

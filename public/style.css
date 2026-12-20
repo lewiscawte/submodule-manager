@@ -224,8 +224,6 @@ input[type="checkbox"] {
 /* ---- main / empty state ---- */
 
 .main {
-  max-width: 1180px;
-  margin: 0 auto;
   padding: 24px;
 }
 
@@ -293,7 +291,7 @@ input[type="checkbox"] {
 
 .repo-row {
   display: grid;
-  grid-template-columns: auto minmax(180px, 1.6fr) auto auto 1.4fr;
+  grid-template-columns: auto minmax(0, 1fr) 260px max-content;
   align-items: center;
   gap: 14px;
   padding: 13px 16px;
@@ -322,7 +320,9 @@ input[type="checkbox"] {
   gap: 6px;
   font-size: 11.5px;
   color: var(--text-dim);
+  overflow-wrap: anywhere;
 }
+.repo-meta .badge { flex-shrink: 0; }
 
 .badge {
   display: inline-block;
@@ -498,9 +498,14 @@ input[type="checkbox"] {
   border-radius: var(--radius);
 }
 
+@media (max-width: 1000px) {
+  .repo-row { grid-template-columns: auto minmax(0, 1fr); }
+  .repo-row > :not(:first-child, .repo-error) { grid-column: 2; }
+  .repo-actions { justify-content: flex-start; }
+}
+
 @media (max-width: 720px) {
   .topbar { flex-wrap: wrap; }
-  .repo-row { grid-template-columns: 1fr; }
-  .repo-actions { justify-content: flex-start; }
+  .root-control { flex-basis: 100%; }
   .add-rule-form { grid-template-columns: 1fr; }
 }
