@@ -1,5 +1,5 @@
 {
-  "name": "git-submodule-dashboard",
+  "name": "submodule-manager",
   "version": "1.0.0",
   "private": true,
   "description": "Local web dashboard for browsing git repos/submodules under a root folder, grouping them, and managing branches/commits.",
