@@ -142,6 +142,13 @@ async function pickRemoteName(g) {
   return remotes[0] ? remotes[0].name : null;
 }
 
+async function refExists(g, ref) {
+  // for-each-ref rather than show-ref: a missing ref is empty output, not an
+  // error. It also matches refs *under* the name, hence the exact compare.
+  const out = await g.raw(['for-each-ref', '--format=%(refname)', ref]);
+  return out.split('\n').includes(ref);
+}
+
 // ---- status ------------------------------------------------------------------
 
 /**
@@ -302,10 +309,25 @@ async function checkoutBranch(absolutePath, branchName) {
   const g = git(absolutePath);
   const superInfo = await getSuperprojectInfo(absolutePath).catch(() => null);
 
-  try {
-    await g.checkout(branchName);
-  } catch (err) {
-    await g.checkout(['--track', `origin/${branchName}`]);
+  // Resolve the name to a real branch first. A bare `git checkout <name>`
+  // falls back to treating it as a *path* (silently discarding changes to
+  // it) or a tag when no such branch exists.
+  if (await refExists(g, `refs/heads/${branchName}`)) {
+    await g.checkout([branchName, '--']);
+  } else {
+    const preferred = await pickRemoteName(g);
+    const others = (await g.getRemotes()).map(r => r.name).filter(n => n !== preferred);
+    let remoteName = null;
+    for (const name of [preferred, ...others]) {
+      if (name && await refExists(g, `refs/remotes/${name}/${branchName}`)) {
+        remoteName = name;
+        break;
+      }
+    }
+    if (!remoteName) {
+      throw new Error(`No branch "${branchName}" locally or on the remote (as of the last fetch).`);
+    }
+    await g.checkout(['-b', branchName, '--track', `${remoteName}/${branchName}`]);
   }
 
   if (superInfo) {

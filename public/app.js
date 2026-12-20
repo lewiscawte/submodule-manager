@@ -3,6 +3,8 @@
     rootPath: '',
     rules: [],
     repos: [],
+    selected: new Set(), // repo ids; survives re-renders and group moves
+    bulkRunning: false,
     collapsedGroups: new Set(JSON.parse(localStorage.getItem('collapsedGroups') || '[]'))
   };
 
@@ -11,6 +13,15 @@
     saveRootBtn: document.getElementById('saveRootBtn'),
     refreshBtn: document.getElementById('refreshBtn'),
     rulesBtn: document.getElementById('rulesBtn'),
+    topbar: document.getElementById('topbar'),
+    bulkBar: document.getElementById('bulkBar'),
+    selectAll: document.getElementById('selectAll'),
+    bulkCount: document.getElementById('bulkCount'),
+    bulkBranch: document.getElementById('bulkBranch'),
+    bulkBranchOptions: document.getElementById('bulkBranchOptions'),
+    bulkSwitchBtn: document.getElementById('bulkSwitchBtn'),
+    bulkLatestBtn: document.getElementById('bulkLatestBtn'),
+    bulkClearBtn: document.getElementById('bulkClearBtn'),
     banner: document.getElementById('banner'),
     emptyState: document.getElementById('emptyState'),
     groups: document.getElementById('groups'),
@@ -40,8 +51,8 @@
     el.banner.textContent = message;
     el.banner.className = `banner ${type}`;
     el.banner.classList.remove('hidden');
+    clearTimeout(showBanner._t);
     if (type !== 'error') {
-      clearTimeout(showBanner._t);
       showBanner._t = setTimeout(() => el.banner.classList.add('hidden'), 3500);
     }
   }
@@ -71,7 +82,9 @@
     const value = el.rootPathInput.value.trim();
     if (!value) return;
     try {
-      await api('/config', { method: 'POST', body: JSON.stringify({ rootPath: value }) });
+      const config = await api('/config', { method: 'POST', body: JSON.stringify({ rootPath: value }) });
+      state.rootPath = config.rootPath;
+      state.selected.clear(); // ids are relative to the root
       showBanner('success', 'Root folder set.');
       await loadRepos();
     } catch (err) {
@@ -87,6 +100,8 @@
     if (!state.rootPath) return;
     try {
       state.repos = await api('/repos');
+      const ids = new Set(state.repos.map(r => r.id));
+      for (const id of state.selected) if (!ids.has(id)) state.selected.delete(id);
       el.emptyState.classList.add('hidden');
       renderGroups();
     } catch (err) {
@@ -144,9 +159,111 @@
     return 'No branch recorded in .gitmodules and no remote default branch known';
   }
 
+  // ---- bulk selection & actions ----------------------------------------
+
+  function selectedRepos() {
+    return state.repos.filter(r => state.selected.has(r.id));
+  }
+
+  function setSelected(repos, on) {
+    for (const r of repos) on ? state.selected.add(r.id) : state.selected.delete(r.id);
+    syncSelection();
+  }
+
+  function syncCheckbox(box, repos) {
+    const n = repos.filter(r => state.selected.has(r.id)).length;
+    box.checked = n > 0 && n === repos.length;
+    box.indeterminate = n > 0 && n < repos.length;
+  }
+
+  // Pushes state.selected into every checkbox and the bulk bar.
+  function syncSelection() {
+    for (const box of el.groups.querySelectorAll('input[type="checkbox"]')) syncCheckbox(box, box._repos);
+    syncCheckbox(el.selectAll, state.repos);
+    const n = state.selected.size;
+    el.bulkBar.classList.toggle('hidden', state.repos.length === 0);
+    if (!state.bulkRunning) el.bulkCount.textContent = n ? `${n} selected` : 'Select all';
+    for (const c of [el.selectAll, el.bulkBranch]) c.disabled = state.bulkRunning;
+    for (const b of [el.bulkSwitchBtn, el.bulkLatestBtn, el.bulkClearBtn]) b.disabled = state.bulkRunning || n === 0;
+  }
+
+  function makeCheckbox(repos, label) {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box._repos = repos;
+    box.setAttribute('aria-label', label);
+    box.addEventListener('click', e => e.stopPropagation()); // don't toggle the group
+    box.addEventListener('change', () => setSelected(repos, box.checked));
+    return box;
+  }
+
+  async function runBulk(verb, question, action) {
+    // Parents before the submodules inside them: resetting a superproject
+    // afterwards would throw away the pointers just staged in it.
+    const repos = selectedRepos().sort((a, b) => a.absolutePath.length - b.absolutePath.length);
+    if (state.bulkRunning || !repos.length) return;
+    if (!confirm(`${question}\n\n${repos.map(r => `• ${r.relativePath}`).join('\n')}`)) return;
+
+    state.bulkRunning = true;
+    el.topbar.inert = el.groups.inert = true;
+    syncSelection();
+    const failures = [];
+    try {
+      // One at a time: submodules share their superproject's index.lock.
+      for (const [i, repo] of repos.entries()) {
+        el.bulkCount.textContent = `${verb} ${i + 1}/${repos.length}: ${repo.relativePath}`;
+        try {
+          await action(repo);
+        } catch (err) {
+          failures.push(`${repo.relativePath}: ${err.message}`);
+        }
+      }
+      el.banner.classList.add('hidden');
+      await loadRepos();
+    } finally {
+      state.bulkRunning = false;
+      el.topbar.inert = el.groups.inert = false;
+      syncSelection();
+    }
+    const ok = repos.length - failures.length;
+    if (failures.length) showBanner('error', `${ok} succeeded, ${failures.length} failed:\n${failures.join('\n')}`);
+    else showBanner('success', `${ok} succeeded. Submodule changes are staged in their superproject, not committed.`);
+  }
+
+  el.selectAll.addEventListener('change', () => setSelected(state.repos, el.selectAll.checked));
+  el.bulkClearBtn.addEventListener('click', () => setSelected(state.repos, false));
+
+  el.bulkBranch.addEventListener('focus', async () => {
+    const lists = await Promise.all(selectedRepos().map(r =>
+      api(`/repos/${r.id}/branches`).catch(() => ({ local: [], remoteOnly: [] }))));
+    const counts = new Map();
+    for (const l of lists) for (const b of [...l.local, ...l.remoteOnly]) counts.set(b, (counts.get(b) || 0) + 1);
+    el.bulkBranchOptions.innerHTML = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([b, n]) => `<option value="${escapeHtml(b)}" label="${escapeHtml(b)} (${n} of ${lists.length})"></option>`).join('');
+  });
+
+  el.bulkBar.addEventListener('submit', e => {
+    e.preventDefault();
+    const branch = el.bulkBranch.value.trim();
+    if (!branch) return el.bulkBranch.focus();
+    runBulk('Switching', `Switch ${state.selected.size} repo(s) to "${branch}"? Repos without that branch are left alone.`,
+      repo => api(`/repos/${repo.id}/checkout-branch`, { method: 'POST', body: JSON.stringify({ branch }) }));
+  });
+
+  el.bulkLatestBtn.addEventListener('click', () => {
+    const supers = selectedRepos().filter(r => state.repos.some(s => s.superprojectPath === r.absolutePath));
+    const warning = supers.length
+      ? `\n\nWARNING: this includes superprojects (${supers.map(r => r.relativePath).join(', ')}). Resetting them also discards submodule branch and commit changes staged there but not committed. Untick them to keep those.`
+      : '';
+    runBulk('Updating',
+      `Update ${state.selected.size} repo(s) to the latest commit on their branch?\n\nThis does a forced reset and will discard any local commits or uncommitted changes in these repos.${warning}`,
+      repo => api(`/repos/${repo.id}/update-latest`, { method: 'POST' }));
+  });
+
   function renderGroups() {
     el.groups.innerHTML = '';
     const groups = groupRepos();
+    syncSelection();
 
     if (groups.length === 0) {
       el.emptyState.classList.remove('hidden');
@@ -166,6 +283,7 @@
         <span class="group-title">${escapeHtml(groupName)}</span>
         <span class="group-count">${repos.length}</span>
       `;
+      header.prepend(makeCheckbox(repos, `Select all in ${groupName}`));
       header.addEventListener('click', () => {
         groupEl.classList.toggle('collapsed');
         if (groupEl.classList.contains('collapsed')) state.collapsedGroups.add(groupName);
@@ -181,6 +299,7 @@
       groupEl.appendChild(body);
       el.groups.appendChild(groupEl);
     }
+    syncSelection();
   }
 
   function renderRepoRow(repo) {
@@ -348,6 +467,7 @@
     actions.appendChild(commitForm);
     actions.appendChild(latestBtn);
 
+    row.appendChild(makeCheckbox([repo], `Select ${repo.relativePath}`));
     row.appendChild(identity);
     row.appendChild(branchCommit);
     row.appendChild(document.createElement('div')); // spacer to match grid col
@@ -382,6 +502,7 @@
       matchSelect.innerHTML = `
         <option value="remote" ${rule.matchOn === 'remote' ? 'selected' : ''}>Remote URL</option>
         <option value="path" ${rule.matchOn === 'path' ? 'selected' : ''}>Path</option>
+        <option value="branch" ${rule.matchOn === 'branch' ? 'selected' : ''}>Branch</option>
       `;
       matchTd.appendChild(matchSelect);
 

@@ -10,7 +10,8 @@
 
 <div class="app">
 
-  <header class="topbar">
+  <div class="sticky-top">
+  <header class="topbar" id="topbar">
     <div class="brand">
       <span class="brand-mark">⎇</span>
       <span class="brand-name">Submodule Dashboard</span>
@@ -28,7 +29,20 @@
     </div>
   </header>
 
-  <div id="banner" class="banner hidden"></div>
+  <form id="bulkBar" class="bulk-bar hidden" aria-label="Bulk actions">
+    <label class="bulk-select-all">
+      <input type="checkbox" id="selectAll">
+      <span id="bulkCount" role="status">Select all</span>
+    </label>
+    <input id="bulkBranch" list="bulkBranchOptions" placeholder="branch name" aria-label="Branch to switch to" autocomplete="off" spellcheck="false">
+    <datalist id="bulkBranchOptions"></datalist>
+    <button type="submit" id="bulkSwitchBtn" class="btn btn-small">Switch branch</button>
+    <button type="button" id="bulkLatestBtn" class="btn btn-small btn-danger">Update to latest</button>
+    <button type="button" id="bulkClearBtn" class="btn btn-small">Clear</button>
+  </form>
+
+  <div id="banner" class="banner hidden" role="status"></div>
+  </div>
 
   <main id="main" class="main">
     <div id="emptyState" class="empty-state hidden">
@@ -71,6 +85,7 @@
       <select id="newRuleMatchOn">
         <option value="remote">Remote URL</option>
         <option value="path">Path</option>
+        <option value="branch">Branch</option>
       </select>
       <input id="newRulePattern" type="text" placeholder="e.g. gitlab\.internal\.corp" required>
       <input id="newRuleGroup" type="text" placeholder="Group name" required>

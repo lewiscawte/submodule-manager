@@ -56,10 +56,58 @@ code {
   padding: 14px 24px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
+}
+
+.sticky-top {
   position: sticky;
   top: 0;
   z-index: 10;
+  background: var(--bg);
 }
+
+/* ---- bulk bar ---- */
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  color-scheme: dark;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 24px;
+  background: var(--panel-raised);
+  border-bottom: 1px solid var(--border);
+}
+
+.bulk-select-all {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  cursor: pointer;
+}
+
+#bulkBranch {
+  width: 220px;
+  background: var(--bg);
+  border: 1px solid var(--border-light);
+  color: var(--text);
+  color-scheme: dark;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+[inert] { opacity: 0.5; }
 
 .brand {
   display: flex;
@@ -165,6 +213,9 @@ code {
   border-radius: var(--radius);
   font-size: 13px;
   border: 1px solid;
+  white-space: pre-line;
+  max-height: 40vh;
+  overflow-y: auto;
 }
 .banner.error { background: rgba(221,107,107,0.1); border-color: rgba(221,107,107,0.4); color: #f2b3b3; }
 .banner.success { background: rgba(95,184,123,0.1); border-color: rgba(95,184,123,0.4); color: #b6e6c4; }
@@ -242,7 +293,7 @@ code {
 
 .repo-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1.6fr) auto auto 1.4fr;
+  grid-template-columns: auto minmax(180px, 1.6fr) auto auto 1.4fr;
   align-items: center;
   gap: 14px;
   padding: 13px 16px;
@@ -437,6 +488,7 @@ code {
   align-items: center;
 }
 .add-rule-form input, .add-rule-form select {
+  min-width: 0;
   background: var(--bg);
   border: 1px solid var(--border-light);
   color: var(--text);

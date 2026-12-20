@@ -5,7 +5,8 @@
   "description": "Local web dashboard for browsing git repos/submodules under a root folder, grouping them, and managing branches/commits.",
   "main": "server/index.js",
   "scripts": {
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "express": "^4.19.2",

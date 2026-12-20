@@ -10,7 +10,7 @@ const CONFIG_PATH = path.join(DATA_DIR, 'config.json');
 const DEFAULT_CONFIG = {
   rootPath: '',
   // Rules are evaluated in array order; the first match wins.
-  // { id, matchOn: 'remote' | 'path', pattern: <regex string>, groupName }
+  // { id, matchOn: 'remote' | 'path' | 'branch', pattern: <regex string>, groupName }
   rules: []
 };
 

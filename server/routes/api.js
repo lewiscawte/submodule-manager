@@ -4,7 +4,7 @@ const path = require('path');
 
 const { loadConfig, saveConfig } = require('../config');
 const { findRepos } = require('../scanner');
-const { assignGroup, makeRuleId } = require('../grouping');
+const { MATCH_ON, assignGroup, makeRuleId } = require('../grouping');
 const gitOps = require('../gitOps');
 
 const router = express.Router();
@@ -88,8 +88,8 @@ router.get('/rules', asyncRoute(async (req, res) => {
 
 router.post('/rules', asyncRoute(async (req, res) => {
   const { matchOn, pattern, groupName } = req.body;
-  if (!['remote', 'path'].includes(matchOn) || !pattern || !groupName) {
-    const err = new Error('matchOn ("remote" or "path"), pattern, and groupName are required');
+  if (!MATCH_ON.includes(matchOn) || !pattern || !groupName) {
+    const err = new Error('matchOn ("remote", "path" or "branch"), pattern, and groupName are required');
     err.status = 400;
     throw err;
   }
@@ -120,6 +120,11 @@ router.put('/rules/:id', asyncRoute(async (req, res) => {
       e.status = 400;
       throw e;
     }
+  }
+  if (matchOn && !MATCH_ON.includes(matchOn)) {
+    const err = new Error('matchOn must be "remote", "path" or "branch"');
+    err.status = 400;
+    throw err;
   }
   if (matchOn) rule.matchOn = matchOn;
   if (pattern) rule.pattern = pattern;

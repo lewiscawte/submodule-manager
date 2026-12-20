@@ -158,10 +158,17 @@ podman build -t submodule-dashboard . && podman restart submodule-dashboard
 
    Nothing is ever committed in the superproject — review with
    `git status` there and commit when you're happy.
-4. **Grouping rules** (top right) — define your own grouping instead of
+4. **Bulk actions** — tick repos individually, by group header, or with
+   **Select all**, then use the bar at the top to switch them all to a
+   branch or **Update to latest**. Repos are processed one at a time, so
+   keep the tab open until it finishes. Failures (including repos that
+   don't have the branch) are skipped and listed at the end. Only branches
+   known as of each repo's last fetch can be switched to.
+5. **Grouping rules** (top right) — define your own grouping instead of
    the default "group by remote host". Each rule matches either the
-   **remote URL** or the repo's **path** (relative to your root) against
-   a regex, and assigns a group name. Rules are checked in order, top to
+   **remote URL**, the repo's **path** (relative to your root) or its
+   **branch** (the one shown in the row; detached repos never match)
+   against a regex, and assigns a group name. Rules are checked in order, top to
    bottom; the first match wins. Anything that matches nothing falls
    back to its remote's hostname (e.g. `github.com`), or `No remote` if
    it has none. Use the ↑/↓ buttons to reorder. Rules and your root path

@@ -21,8 +21,14 @@ function parseRemoteHost(remoteUrl) {
   }
 }
 
+const MATCH_ON = ['remote', 'path', 'branch'];
+
 function ruleMatches(rule, repo) {
-  const target = rule.matchOn === 'path' ? repo.relativePath : (repo.remoteUrl || '');
+  // No branch (detached plain repo) never matches, not even `.*`.
+  if (rule.matchOn === 'branch' && !repo.currentBranch) return false;
+  const target = rule.matchOn === 'path' ? repo.relativePath
+    : rule.matchOn === 'branch' ? repo.currentBranch
+    : (repo.remoteUrl || '');
   try {
     const re = new RegExp(rule.pattern);
     return re.test(target);
@@ -40,4 +46,4 @@ function assignGroup(repo, rules) {
   return host || 'No remote';
 }
 
-module.exports = { parseRemoteHost, assignGroup, ruleMatches, makeRuleId };
+module.exports = { MATCH_ON, parseRemoteHost, assignGroup, ruleMatches, makeRuleId };
