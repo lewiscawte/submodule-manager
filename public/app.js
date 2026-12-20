@@ -2,7 +2,8 @@
   const state = {
     rootPath: '',
     rules: [],
-    repos: [],
+    allRepos: [], // everything the server found
+    repos: [], // what's listed; selection and bulk actions only see these
     selected: new Set(), // repo ids; survives re-renders and group moves
     bulkRunning: false,
     collapsedGroups: new Set(JSON.parse(localStorage.getItem('collapsedGroups') || '[]'))
@@ -13,6 +14,7 @@
     saveRootBtn: document.getElementById('saveRootBtn'),
     refreshBtn: document.getElementById('refreshBtn'),
     rulesBtn: document.getElementById('rulesBtn'),
+    showParents: document.getElementById('showParents'),
     topbar: document.getElementById('topbar'),
     bulkBar: document.getElementById('bulkBar'),
     selectAll: document.getElementById('selectAll'),
@@ -139,15 +141,31 @@
   async function loadRepos() {
     if (!state.rootPath) return;
     try {
-      state.repos = await api('/repos');
-      const ids = new Set(state.repos.map(r => r.id));
-      for (const id of state.selected) if (!ids.has(id)) state.selected.delete(id);
+      state.allRepos = await api('/repos');
       el.emptyState.classList.add('hidden');
-      renderGroups();
+      applyFilter();
     } catch (err) {
       showBanner('error', err.message);
     }
   }
+
+  // Hides repos that own listed submodules unless toggled on. Hidden repos
+  // are deselected too, so a bulk action can't touch something off-screen.
+  function applyFilter() {
+    const parents = new Set(state.allRepos.map(r => r.superprojectPath));
+    state.repos = el.showParents.checked
+      ? state.allRepos
+      : state.allRepos.filter(r => r.isSubmodule || !parents.has(r.absolutePath));
+    const ids = new Set(state.repos.map(r => r.id));
+    for (const id of state.selected) if (!ids.has(id)) state.selected.delete(id);
+    renderGroups();
+  }
+
+  el.showParents.checked = localStorage.getItem('showParents') === 'true';
+  el.showParents.addEventListener('change', () => {
+    localStorage.setItem('showParents', el.showParents.checked);
+    if (state.rootPath) applyFilter();
+  });
 
   function groupRepos() {
     const groups = new Map();

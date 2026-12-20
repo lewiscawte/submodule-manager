@@ -116,6 +116,8 @@ podman build -t submodule-dashboard . && podman restart submodule-dashboard
    submodules). Click **Set**.
 2. **Rescan** re-walks the folder tree and refreshes every repo's status.
    It's read-only and safe to click any time.
+   Repos that contain the listed submodules are hidden by default; tick
+   **Show parent repos** to list them too.
 3. Each repo row shows:
    - `repo` / `submodule` badge, and a status dot (green = clean,
      amber = uncommitted changes, red = an error, a detached HEAD on a
