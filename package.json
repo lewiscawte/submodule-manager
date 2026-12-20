@@ -9,7 +9,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "express": "^4.19.2",
+    "express": "^4.22.3",
     "simple-git": "^3.25.0"
   }
 }
