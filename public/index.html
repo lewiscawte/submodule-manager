@@ -94,6 +94,17 @@
   </div>
 </div>
 
+<dialog id="confirmDialog" class="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmBody confirmWarning">
+  <h1 id="confirmTitle"></h1>
+  <p id="confirmBody"></p>
+  <p id="confirmWarning" class="confirm-warning"></p>
+  <ul id="confirmList" tabindex="0" aria-label="Affected repos"></ul>
+  <form method="dialog" class="confirm-actions">
+    <button value="cancel" class="btn" autofocus>Cancel</button>
+    <button value="ok" id="confirmOk" class="btn"></button>
+  </form>
+</dialog>
+
 <script src="app.js"></script>
 </body>
 </html>

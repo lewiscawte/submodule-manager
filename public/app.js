@@ -22,6 +22,12 @@
     bulkSwitchBtn: document.getElementById('bulkSwitchBtn'),
     bulkLatestBtn: document.getElementById('bulkLatestBtn'),
     bulkClearBtn: document.getElementById('bulkClearBtn'),
+    confirmDialog: document.getElementById('confirmDialog'),
+    confirmTitle: document.getElementById('confirmTitle'),
+    confirmBody: document.getElementById('confirmBody'),
+    confirmWarning: document.getElementById('confirmWarning'),
+    confirmList: document.getElementById('confirmList'),
+    confirmOk: document.getElementById('confirmOk'),
     banner: document.getElementById('banner'),
     emptyState: document.getElementById('emptyState'),
     groups: document.getElementById('groups'),
@@ -61,6 +67,40 @@
     return (str ?? '').replace(/[&<>"']/g, c => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[c]));
+  }
+
+  // Each confirmation is settled exactly once, by its own OK click or close.
+  // Don't read dialog.returnValue in a `close` listener instead: that event
+  // is async, so a cancelled dialog could pick up the *next* dialog's OK.
+  let settleConfirm = null;
+  function settle(ok) {
+    const resolve = settleConfirm;
+    settleConfirm = null;
+    if (resolve) resolve(ok);
+  }
+  el.confirmOk.addEventListener('click', () => settle(true));
+  el.confirmDialog.addEventListener('close', () => {
+    if (!el.confirmDialog.open) settle(false); // open = late event from a previous dialog
+  });
+
+  // Resolves true only if the confirm button was pressed (Esc = cancel).
+  function confirmAction({ title, body, warning = '', items = [], okLabel, danger = false }) {
+    el.confirmTitle.textContent = title;
+    el.confirmBody.textContent = body;
+    el.confirmWarning.textContent = warning;
+    el.confirmWarning.classList.toggle('hidden', !warning);
+    el.confirmList.replaceChildren(...items.map(text => {
+      const li = document.createElement('li');
+      li.textContent = text;
+      return li;
+    }));
+    el.confirmList.classList.toggle('hidden', items.length === 0);
+    el.confirmOk.textContent = okLabel;
+    el.confirmOk.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`;
+    settle(false); // anything still pending was cancelled
+    el.confirmDialog.showModal();
+    el.confirmList.scrollTop = 0;
+    return new Promise(resolve => { settleConfirm = resolve; });
   }
 
   // ---- config / root path --------------------------------------------
@@ -197,12 +237,19 @@
     return box;
   }
 
-  async function runBulk(verb, question, action) {
+  function repoCount() {
+    const n = state.selected.size;
+    return `${n} ${n === 1 ? 'repo' : 'repos'}`;
+  }
+
+  async function runBulk(verb, prompt, action) {
     // Parents before the submodules inside them: resetting a superproject
     // afterwards would throw away the pointers just staged in it.
-    const repos = selectedRepos().sort((a, b) => a.absolutePath.length - b.absolutePath.length);
+    const selected = selectedRepos();
+    const repos = [...selected].sort((a, b) => a.absolutePath.length - b.absolutePath.length);
     if (state.bulkRunning || !repos.length) return;
-    if (!confirm(`${question}\n\n${repos.map(r => `• ${r.relativePath}`).join('\n')}`)) return;
+    if (!await confirmAction({ ...prompt, items: selected.map(r => r.relativePath) })) return;
+    if (state.bulkRunning) return;
 
     state.bulkRunning = true;
     el.topbar.inert = el.groups.inert = true;
@@ -246,17 +293,26 @@
     e.preventDefault();
     const branch = el.bulkBranch.value.trim();
     if (!branch) return el.bulkBranch.focus();
-    runBulk('Switching', `Switch ${state.selected.size} repo(s) to "${branch}"? Repos without that branch are left alone.`,
+    runBulk('Switching', {
+      title: `Switch ${repoCount()} to "${branch}"?`,
+      body: 'Repos without that branch are left alone and listed at the end.',
+      okLabel: 'Switch branch'
+    },
       repo => api(`/repos/${repo.id}/checkout-branch`, { method: 'POST', body: JSON.stringify({ branch }) }));
   });
 
   el.bulkLatestBtn.addEventListener('click', () => {
     const supers = selectedRepos().filter(r => state.repos.some(s => s.superprojectPath === r.absolutePath));
     const warning = supers.length
-      ? `\n\nWARNING: this includes superprojects (${supers.map(r => r.relativePath).join(', ')}). Resetting them also discards submodule branch and commit changes staged there but not committed. Untick them to keep those.`
+      ? `This includes superprojects (${supers.map(r => r.relativePath).join(', ')}). Resetting them also discards submodule branch and commit changes staged there but not committed. Untick them to keep those.`
       : '';
-    runBulk('Updating',
-      `Update ${state.selected.size} repo(s) to the latest commit on their branch?\n\nThis does a forced reset and will discard any local commits or uncommitted changes in these repos.${warning}`,
+    runBulk('Updating', {
+      title: `Update ${repoCount()} to latest?`,
+      body: 'This force-resets each repo to the latest commit on its remote branch, discarding any local commits or uncommitted changes.',
+      warning,
+      okLabel: 'Update to latest',
+      danger: true
+    },
       repo => api(`/repos/${repo.id}/update-latest`, { method: 'POST' }));
   });
 
@@ -456,7 +512,12 @@
       const target = repo.isSubmodule
         ? `the tip of its recorded branch (${repo.currentBranch || 'none recorded'})`
         : 'the latest commit on its remote branch';
-      if (!confirm(`Update "${repo.relativePath}" to ${target}?\n\nThis does a forced reset and will discard any local commits or uncommitted changes in this repo.`)) return;
+      if (!await confirmAction({
+        title: `Update "${repo.relativePath}" to latest?`,
+        body: `This force-resets the repo to ${target}, discarding any local commits or uncommitted changes.`,
+        okLabel: 'Update to latest',
+        danger: true
+      })) return;
       latestBtn.disabled = true;
       try {
         await api(`/repos/${repo.id}/update-latest`, { method: 'POST' });

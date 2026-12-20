@@ -426,6 +426,55 @@ input[type="checkbox"] {
   font-family: var(--font-mono);
 }
 
+/* ---- confirm dialog ---- */
+
+.confirm {
+  width: min(640px, 92vw);
+  max-height: 85vh;
+  padding: 20px 22px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+}
+.confirm[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.confirm:modal { overscroll-behavior: contain; }
+.confirm::backdrop {
+  background: rgba(0,0,0,0.6);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.confirm h1 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.confirm p { margin: 0; color: var(--text-muted); line-height: 1.5; overflow-wrap: anywhere; }
+.confirm .confirm-warning {
+  padding: 8px 12px;
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--radius);
+  color: var(--accent);
+}
+/* Only the list scrolls, so the buttons stay in view however long it is. */
+#confirmList {
+  margin: 0;
+  padding: 8px 12px;
+  min-height: 60px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+}
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
 /* ---- rules drawer ---- */
 
 .drawer { position: fixed; inset: 0; z-index: 50; }
