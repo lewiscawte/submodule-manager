@@ -317,6 +317,14 @@
       </span>
     `;
 
+    if (repo.urlMatchesRecorded === false) {
+      const note = document.createElement('div');
+      note.className = 'checkout-note url-note';
+      note.textContent = `.gitmodules has: ${repo.recordedUrl}`;
+      note.title = `This submodule's own remote URL (used by Fetch and Update to latest) differs from .gitmodules. To adopt the .gitmodules URL, run in the superproject:\ngit submodule sync -- ${repo.submodulePath}`;
+      identity.appendChild(note);
+    }
+
     const branchCommit = document.createElement('div');
     branchCommit.className = 'branch-commit';
 

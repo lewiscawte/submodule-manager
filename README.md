@@ -146,6 +146,10 @@ podman build -t submodule-dashboard . && podman restart submodule-dashboard
      HEAD, i.e. a new pointer is staged but not committed yet)
    - a red `working copy: …` line if what's actually checked out differs
      from the recorded commit
+   - a red `.gitmodules has: …` line if the submodule's own remote URL
+     (the one shown, and used for fetching) differs from the URL in
+     `.gitmodules`; `git submodule sync` in the superproject adopts the
+     `.gitmodules` one
 
    Actions on a submodule keep the superproject in step:
    - picking a branch checks it out in the submodule, writes it to

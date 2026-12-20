@@ -142,6 +142,59 @@ async function pickRemoteName(g) {
   return remotes[0] ? remotes[0].name : null;
 }
 
+// Config value or null. Raw on purpose: `git remote -v` applies
+// url.<base>.insteadOf, which would look like a mismatch.
+async function getConfig(g, ...args) {
+  try {
+    return (await g.raw(['config', ...args])).trim() || null;
+  } catch (err) {
+    return null;
+  }
+}
+
+// Same rules git uses for ./ and ../ URLs in .gitmodules: relative to the
+// superproject's remote URL, dropping one path segment per ../ .
+function resolveSubmoduleUrl(url, base) {
+  if (!/^\.\.?\//.test(url)) return url;
+  base = base.replace(/\/+$/, '');
+  let sep = '/';
+  while (true) {
+    if (url.startsWith('./')) {
+      url = url.slice(2);
+    } else if (url.startsWith('../')) {
+      url = url.slice(3);
+      const slash = base.lastIndexOf('/');
+      const cut = slash >= 0 ? slash : base.lastIndexOf(':'); // git@host:repo
+      if (cut < 0) return null;
+      sep = base[cut];
+      base = base.slice(0, cut);
+    } else {
+      return base + sep + url;
+    }
+  }
+}
+
+/**
+ * Compares the submodule's configured remote URL with the one in
+ * .gitmodules. They drift when .gitmodules changes without a
+ * `git submodule sync`, or after a local `git remote set-url`.
+ */
+async function getUrlInfo(absolutePath, remoteName, superInfo) {
+  const superGit = git(superInfo.superprojectPath);
+  const recorded = superInfo.submoduleName &&
+    await getConfig(superGit, '-f', '.gitmodules', `submodule.${superInfo.submoduleName}.url`);
+  const local = remoteName && await getConfig(git(absolutePath), '--get', `remote.${remoteName}.url`);
+  if (!recorded || !local) return { recordedUrl: null, urlMatchesRecorded: true };
+
+  const branch = (await superGit.raw(['branch', '--show-current'])).trim();
+  const superRemote = (branch && await getConfig(superGit, '--get', `branch.${branch}.remote`)) || await pickRemoteName(superGit);
+  const base = (superRemote && await getConfig(superGit, '--get', `remote.${superRemote}.url`)) || superInfo.superprojectPath;
+  const recordedUrl = resolveSubmoduleUrl(recorded, base);
+
+  const trim = u => u.replace(/\/+$/, '');
+  return { recordedUrl, urlMatchesRecorded: !recordedUrl || trim(recordedUrl) === trim(local) };
+}
+
 async function refExists(g, ref) {
   // for-each-ref rather than show-ref: a missing ref is empty output, not an
   // error. It also matches refs *under* the name, hence the exact compare.
@@ -195,8 +248,11 @@ async function getRepoStatus(absolutePath) {
   };
 
   if (superInfo) {
+    const urlInfo = await getUrlInfo(absolutePath, base.remoteName, superInfo)
+      .catch(() => ({ recordedUrl: null, urlMatchesRecorded: true }));
     return {
       ...base,
+      ...urlInfo,
       isSubmodule: true,
       currentBranch: superInfo.recordedBranch,
       branchSource: superInfo.branchSource,
@@ -225,6 +281,8 @@ async function getRepoStatus(absolutePath) {
     committedCommit: null,
     recordedIsStaged: false,
     checkoutMatchesRecorded: true,
+    recordedUrl: null,
+    urlMatchesRecorded: true,
     superprojectPath: null,
     submodulePath: null,
     submoduleName: null
@@ -403,6 +461,7 @@ async function updateToLatest(absolutePath) {
 module.exports = {
   getRepoStatus,
   getSuperprojectInfo,
+  resolveSubmoduleUrl,
   fetchRepo,
   listBranches,
   checkoutBranch,

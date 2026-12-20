@@ -384,6 +384,8 @@ input[type="checkbox"] {
   opacity: 0.85;
 }
 
+.url-note { overflow-wrap: anywhere; }
+
 .copy-hash {
   background: none;
   border: none;
